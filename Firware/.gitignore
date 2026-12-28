@@ -16,3 +16,5 @@ dist/
 .idea/
 *.swp
 *.swo
+# Download metadata (not project source)
+*:Zone.Identifier

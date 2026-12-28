@@ -1,92 +1,72 @@
 # RFID Secure Safe with ESP32
 
-RFID-based access-control prototype built on an ESP32. The project combines embedded firmware, hardware prototyping, and security testing for a "secure safe" style system
+An embedded access-control proof of concept exploring RFID card recognition, peripheral integration and basic access-control logic on the ESP32.
 
-## Current Status
+**Status:** Development paused in March 2026. The firmware contains the core card-reading and enrollment flows. This is an unfinished educational prototype, not a production-ready safe or a completed physical locking system.
 
-This is an active prototype. The core firmware flow is implemented and running, but several additional features are planned (detialed at the bottom).
+![RFID prototype wiring reference](Hardware/rfidwithbuzzer.png)
 
-## Repository Layout
+## Implemented in the firmware
 
-- `Firware/`: firmware project, PlatformIO config, local library sources, simulation files
-- `Hardware/`: schematic and wiring references
-- `Study/`: exploratory code, notes that aided in my comprehention, and supporting documents (datasheets)
-- `Vulnerability_research/`: security analysis and attack-surface research materials
+- MFRC522 RFID reader over SPI.
+- SSD1306 OLED status display over I2C.
+- Red and green LEDs and buzzer feedback for access decisions.
+- First-start administrator password setup through the serial console.
+- In-memory UID access list and password-gated registration of new cards.
 
-## What Is Implemented
+The access list and administrator password are held in memory, so they are not preserved after a reset. Access decisions provide visual and audible feedback; no physical lock is actuated. The current project does not implement persistent event logging.
 
-- ESP32 + MFRC522 RFID reader integration
-- SSD1306 OLED status messages
-- Red/green LED feedback for deny/grant states
-- Buzzer for audio signaling
-- First-run admin password setup over Serial
-- In-memory Access Control List (ACL) of RFID UIDs
-- Unknown card enrollment flow gated by admin password
+## Hardware and firmware
 
-## Current Access Flow
+| Component | Role |
+| --- | --- |
+| ESP32 DevKit V1 | Microcontroller |
+| MFRC522 | RFID reader (SPI) |
+| SSD1306 128x64 OLED | Status display (I2C) |
+| Red / green LEDs | Denied / granted feedback |
+| Passive buzzer | Audible feedback |
 
-1. On startup, user sets a 6+ character admin password through Serial
-2. Device waits for an RFID card
-3. If card UID is already in ACL, access is granted (green LED blink)
-4. If card UID is not in ACL, access is denied (red LED blink)
-5. User can choose to enroll that card and must pass admin password check
+The firmware is written in C++ using PlatformIO and the Arduino framework. Main source: [Firware/src/main.cpp](Firware/src/main.cpp). The original folder name is retained to avoid breaking existing paths.
 
-## Hardware Used
+### Pin mapping
 
-- ESP32 DevKit V1 
-- MFRC522 RFID module
-- SSD1306 128x64 OLED (I2C)
-- 1x red LED
-- 1x green LED
-- 1x passive buzzer
+| Signal | ESP32 GPIO |
+| --- | --- |
+| OLED SDA / SCL | 13 / 14 |
+| RFID SCK / MISO / MOSI | 18 / 19 / 23 |
+| RFID SS / RST | 5 / 4 |
+| Red / green LED | 26 / 21 |
+| Buzzer | 15 |
 
-## Pin Mapping (Current Firmware)
+## Getting started
 
-- OLED SDA: `GPIO13`
-- OLED SCL: `GPIO14`
-- RFID SCK: `GPIO18`
-- RFID MISO: `GPIO19`
-- RFID MOSI: `GPIO23`
-- RFID SS/CS: `GPIO5`
-- RFID RST: `GPIO4`
-- Red LED: `GPIO26`
-- Green LED: `GPIO21`
-- Buzzer: `GPIO15`
+Install PlatformIO Core or the PlatformIO IDE extension. From the repository root:
 
-## Software Stack
-
-- PlatformIO + Arduino framework
-- Main firmware: `Firware/src/main.cpp`
-- Key libraries:
-	- `MFRC522`
-	- `Adafruit SSD1306`
-	- `Adafruit GFX`
-
-## Build and Run (PlatformIO)
-
-If using VsCode extension simply click the run button:
-Otherwise from the repository root:
-
-```bash
+```sh
 cd Firware
 pio run
 pio run -t upload
-pio device monitor -b 9600
+pio device monitor
 ```
 
+The firmware uses a 9600-baud serial console. The upload port is detected automatically; select the correct port locally if needed. A fresh compilation and hardware test have not been performed as part of this documentation cleanup.
 
-## Wokwi Simulation
+[Wokwi simulation](https://wokwi.com/projects/458415152295436289) provides an illustrative model; it may not reproduce the exact firmware behavior.
 
-This Wokwi simulation is not always an accurate representation of current workings, but gives a generall idea of how the project is being implimented.
+## Repository layout
 
-- Project link: https://wokwi.com/projects/458415152295436289
+- [Firware/](Firware/) - ESP32 project, configuration, firmware and library sources.
+- [Hardware/](Hardware/) - schematic and wiring references.
+- [Study/](Study/) - exploratory examples, notes and datasheets.
+- [Vulnerability_research/](Vulnerability_research/) - exploratory security-analysis notes.
 
+## Planned but not completed
 
-## Planned Next Steps
+- Physical keypad or other input replacing serial prompts.
+- Mechanical locking actuator and enclosure.
+- Persistent enrollment storage and access-event logging.
+- Nonblocking state-machine design and concurrent peripheral handling.
+- Custom PCB and hardware integration.
+- Additional validation and security hardening.
 
-- Impliment a keypad or phyiscall input instead of relying on serial
-- Impliment a buzzer and solinoid motor for audio and door unlocking
-- Allow the buzzer, oled display, leds, and reading of cards to run concurrently 
-- Impliment code as a state machine and allow for remote access
-- 3D design and print enclosure that would bring circuit alive
-- Create a PCB, purchase all parts and solder together
+This repository documents the firmware prototype and its limitations as they stand; planned features are not presented as implemented.
