@@ -1,338 +1,109 @@
-#include <MFRC522.h>
-#include <SPI.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include "Reader.h"
+#include "Interface.h"
 
-// function declarations
+namespace {
+// Each state names the step the safe is on right now.
+enum class State { Setup, Scan, Granted, Denied, Enroll, Verify, Wrong, Retry, Notice, Fault };
+State state;
+unsigned long entered;
+AccessList allowed;
+Card pending;
+String password;
 
-// display functions
-void blinkled();
-void clearDisplay();
-void waitForSerial(unsigned long timeout = 10000);
-
-
-// rfid tag/fob functions
-bool cardInacl();
-void lookinforcard();
-
-// access control list functions
-void addCardtoACL();
-void AccessControl();
-boolean IsAdmin();
-void AccessDenied();
-void AccessGranted();
-
-
-const int redled = 26;
-const int greenled = 21;
-const int BUZZ_PIN = 15;
-
-String pswd ;
-String guessed = "";
-String cardID = "";
-bool pswdset = false;
-
-// oled pins
-const int sda = 13;
-const int scl = 14;
-
-const int sck = 18;   // ESP32 default SPI clock
-const int miso = 19;  // ESP32 default SPI MISO
-const int mosi = 23;  // ESP32 default SPI MOSI is 23, 18
-const int ss = 5;     // ESP32 default SPI CS
-const int rst = 4;   // RFID reset pin
-bool cardpresent = false;
-
-String ACL[10]; // access controll list contsining each UI for RFID tag/card
-int aclSize = 0;
-
-MFRC522 rfid(ss, rst);
-Adafruit_SSD1306 oled(128, 64, &Wire, -1);
-
-void clearDisplay() {
-  oled.clearDisplay();
-  oled.setCursor(0, 0);  // Reset cursor to top-left
+// Start the next step with a fresh timer and discard replies to the old prompt.
+void enter(State next, const char* message) {
+  state = next;
+  entered = millis();
+  resetInput();
+  show(message);
 }
 
-void addCardtoACL() {
-  //check i card isnt in acl
-  if (cardInacl() == false){
-  // if its not add it to the acl
-  ACL[aclSize] = cardID;
-  aclSize++;
-  }
-
-  
+// Forget the last card so the next tap starts a new check.
+void scan() {
+  pending = Card{};
+  enter(State::Scan, "Tap card");
 }
 
-bool cardInacl()
-{
-  for (int i = 0; i < aclSize; i++) 
-  {
-      if (ACL[i] == cardID) 
-      {
-        //displayAndSerial("Card already in ACL");
-        return true;
-      }
-
-      
-  }
-  return false;
+// Clear the pending card and briefly show how enrollment ended.
+void finish(const char* message) {
+  pending = Card{};
+  enter(State::Notice, message);
 }
 
-void lookinforcard() //loops untill a card is found, if card is found prints to serial
-{
-  while (true){
-    if ( rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) // loop ag
-    {
-      cardID = "";
-      for (byte i = 0; i < rfid.uid.size; i++) 
-      {
-        cardID += String(rfid.uid.uidByte[i], HEX);
-      }
-      cardID.toUpperCase();
-      Serial.print("UID: " + cardID);
-      break; // out of while loop
-    }
-    
-    Serial.println();
-    //displayAndSerial("No Card Detected - Please Tap Your Card");
-    //delay(1000);
-  }
-
-  rfid.PICC_HaltA(); // this closed the reader's connection to the card, so we can read another card after this
-
+// Only an approved card gets the green light and success sound.
+void decide(State next) {
+  const bool granted = next == State::Granted;
+  enter(next, granted ? "Access granted" : next == State::Wrong ?
+        "Incorrect password" : "Access denied");
+  signalDecision(granted, millis());
+}
 }
 
-void AccessDenied()
-{
-  tone(BUZZ_PIN, 1000, 500);   // 1kHz for 150ms
-  delay(200);
-  tone(BUZZ_PIN, 1800, 500);
-  delay(200);
-  tone(BUZZ_PIN, 1800, 500);
-  blinkled(redled);
-  displayAndSerial("Access Denied");
-  //digitalWrite(redled, HIGH);
-  //delay(2000);
-}
-
-void AccessGranted()
-{
-  tone(BUZZ_PIN, 300, 1000);
-  blinkled(greenled);
-  displayAndSerial("Access Granted");
-  //digitalWrite(greenled, HIGH);
-  //delay(2000);
-  //digitalWrite(greenled, LOW);
-}
-void AccessControl() {
-  displayAndSerial("Tap card");
-  lookinforcard();
-  // if card is in ACL, grant access, else deny access
-
-  if (cardInacl() == true) 
-  {
-    AccessGranted();
-  } else {
-    AccessDenied();
-
-    displayAndSerial("Add to Access Control List? (y/n)");
-    while (Serial.available() == 0) {}
-    waitForSerial();
-    String response = Serial.readStringUntil('\n');
-    response.trim();
-
-    // checks user response
-    // if yes prompts for admin password
-    // if no returns to main loop and waits for another card!!
-    switch (response.c_str()[0]) { 
-      // User wants to add card to ACL
-      case 'y':
-      case 'Y':
-        if (IsAdmin()) {
-          displayAndSerial("Adding Card to ACL");
-          //delay(1000);
-          addCardtoACL();
-          //delay(1000);
-          displayAndSerial("Card Added to ACL");
-        break;
-        } else {
-          displayAndSerial("Admin Access Denied - Cannot Add Card to ACL");
-          return;
-        }
-      // User doesnt want to add card to ACL
-      case 'n':
-      case 'N':
-        displayAndSerial("Card Not Added to ACL");
-        break;
-      default:
-        displayAndSerial("Invalid Response ");
-  }
-
-  }
-
-
-
-}
-
-// ask usrer for admin password to allow them to set UID
-// always returns true for now because they have unlimited attempts (attack vector) , fix later
-boolean IsAdmin() {
-  boolean isAdmin;
-
-  displayAndSerial("Enter Admin password:");
-  while (Serial.available() == 0) {}
-  waitForSerial();
-  guessed = Serial.readStringUntil('\n');
-  guessed.trim();
-  displayAndSerial("You Entered: " + guessed);
-  //delay(2000); //give em time to read display
-
-  while (guessed != pswd){ 
-    isAdmin = false;
-    AccessDenied();
-    //delay(1000);
-
-    displayAndSerial("Try again? (y/n)");
-    while (Serial.available() == 0) {}
-    waitForSerial();
-    //delay(2000);
-    String answer = Serial.readStringUntil('\n');
-    answer.trim();
-
-    switch(answer.c_str()[0]) 
-    {
-      case 'y':
-      case 'Y':
-    
-        displayAndSerial("Enter Admin password:");
-        
-        while (Serial.available() == 0) {}
-        waitForSerial();
-        //delay(500);
-        
-        guessed = Serial.readStringUntil('\n');
-        guessed.trim();
-        displayAndSerial("You Entered: " + guessed);      
-        break; // continue while loop 
-
-      case 'n':
-      case 'N':
-        return isAdmin;
-      
-      default:
-        displayAndSerial("Invalid Response ");
-
-    }
-
-
-
-  }
-
-
-  AccessGranted();
-  displayAndSerial("Access Granted. ");
-  // Will add code for buzzer sound here later.
-  isAdmin = true;
-  
-  guessed = "";  // Reset for next round
-  //delay(3000);
-
-  return isAdmin;
-
-}
-
-void blinkled(int pin) {
-  for (int i = 0; i < 4; i++) {
-    digitalWrite(pin, HIGH);
-    delay(500);
-    digitalWrite(pin, LOW);
-    delay(500);
-  }
-}
-
-void displayAndSerial(String message) {
-  Serial.println(message);
-  clearDisplay();
-  oled.setTextSize(2); // can i set as decimal? no
-  // how to center alll texts? 
-  int16_t x1, y1;
-  uint16_t w, h;
-  oled.getTextBounds(message, 0, 0, &x1, &y1, &w, &h);
-  oled.setCursor((oled.width() - w) / 2, (oled.height() - h) / 2);
-
-  oled.setTextColor(SSD1306_WHITE);
-  oled.println(message);
-  oled.display();  //render to screen
-  delay(1500);
-}
-void waitForSerial(unsigned long timeout) {
-  unsigned long start = millis();
-  while (Serial.available() == 0 && millis() - start < timeout) {}
-  delay(500);
-}
+// Start the hardware once. If the reader fails, stop accepting cards until reset.
 void setup() {
-  Serial.begin(9600);
-  //delay(5000);  // Give serial time to initialize
-  while (!Serial){}
-  // Initialize I2C pins
-  Wire.begin(sda, scl);
-  
-  // Initialize OLED (ONLY ONCE)
-  if (!oled.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
-    Serial.println(F("SSD1306 allocation failed"));
-    for (;;);  // Loop forever if OLED fails
+  beginInterface();
+  if (!beginReader()) {
+    enter(State::Fault, "RFID error: reset");
+    return;
   }
-  
-  // Initialize SPI for RFID, which will be added later
-  SPI.begin(sck, miso, mosi, ss);
-  rfid.PCD_Init();
-  byte version = rfid.PCD_ReadRegister(MFRC522::VersionReg);
-  Serial.print("MFRC522 version: 0x");
-  Serial.println(version, HEX);
-  displayAndSerial("Starting....");
-  
-  
-  displayAndSerial("Hello, ESP32!");
-  
-
-  
-  // LED PINMODES
-  pinMode(redled, OUTPUT);
-  pinMode(greenled, OUTPUT);
-  pinMode(BUZZ_PIN, OUTPUT);
-  //digitalWrite(redled, HIGH);
+  enter(State::Setup, "Set admin password\n6-64 bytes");
 }
 
+// Arduino repeats this function. Check the current step, then give the next pass a turn.
 void loop() {
-  
-  // sets admin password once at the start
-  if (pswdset == false) {
-    delay(100);
-    digitalWrite(redled, HIGH);
-    displayAndSerial("Set a 6 character password:");
-    while (Serial.available() == 0) {}
-    waitForSerial();
-    pswd = Serial.readStringUntil('\n');
-    pswd.trim();
-
-    int pswdlength = pswd.length();
-    
-    if (pswdlength < 6){ //if password aint 6 chars restart the entire loop
-       displayAndSerial("Password must be 6 characters");
-       //delay(2000);
-       return ;
+  const unsigned long now = millis();
+  const unsigned long elapsed = now - entered;
+  const bool busy = feedbackActive(now);
+  String line;
+  switch (state) {
+    case State::Fault:
+      return;
+    // Ask again if the password is too short. It lasts only until reset.
+    case State::Setup:
+      if (!pollLine(line)) return;
+      if (line.length() < 6) {
+        enter(State::Setup, "Use 6-64 bytes\nSet admin password");
+        return;
       }
-    displayAndSerial("You Entered: ******");
-    delay(1000);
-    pswdset = true;
-    displayAndSerial("Password set!");
-    delay(1000);
-    
+      password = line;
+      scan();
+      return;
+    // When a card appears, check its ID against the approved list.
+    case State::Scan:
+      if (pollCard(pending)) decide(allowed.contains(pending) ? State::Granted : State::Denied);
+      return;
+    // Let the lights finish blinking before scanning or asking the next question.
+    case State::Granted:
+      if (!busy) scan();
+      return;
+    case State::Denied:
+      if (!busy) enter(State::Enroll, "Add card? (y/n)");
+      return;
+    case State::Wrong:
+      if (!busy) enter(State::Retry, "Try again? (y/n)");
+      return;
+    case State::Notice:
+      if (elapsed >= config::messageMs) scan();
+      return;
+    // All three prompts share the same time limit. A timeout cancels enrollment.
+    case State::Enroll:
+    case State::Retry:
+    case State::Verify:
+      if (elapsed >= config::promptMs) {
+        finish("Timed out");
+        return;
+      }
+      if (!pollLine(line)) return;
+      // A correct password adds the original card. It still needs another tap for access.
+      if (state == State::Verify) {
+        if (line != password) decide(State::Wrong);
+        else finish(allowed.add(pending) ? "Card added" : "Card list full");
+      } else if (line.equalsIgnoreCase("y")) {
+        // Both adding a card and trying again lead to the password prompt.
+        enter(State::Verify, "Admin password:");
+      } else {
+        finish(line.equalsIgnoreCase("n") ? "Not added" : "Invalid choice");
+      }
+      return;
   }
-
-  AccessControl();
-
-  
 }

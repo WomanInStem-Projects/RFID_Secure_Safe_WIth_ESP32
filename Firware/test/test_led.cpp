@@ -11,6 +11,7 @@ Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 // LED
 const int greenled = 27;
 
+// Run this light and screen test once each time the board starts.
 void setup() {
   Serial.begin(115200);
 
@@ -22,6 +23,7 @@ void setup() {
   Wire.begin(sda, scl);
   if (!oled.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
     Serial.println("SSD1306 allocation failed");
+    // Stop here if the screen fails so the test never signals that everything is ready.
     for (;;);
   }
 
@@ -36,6 +38,7 @@ void setup() {
   oled.println("Initializing...");
   oled.display();
 
+  // Leave the welcome message up for two seconds before the first blink.
   delay(2000);
 
   // Flash green LED 3 times
@@ -55,6 +58,7 @@ void setup() {
   oled.display();
 }
 
+// The test is finished. Reset the board to run it again.
 void loop() {
   // Nothing here
 }

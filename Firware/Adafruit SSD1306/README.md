@@ -69,3 +69,20 @@ RP2350      |      X     |            |          | ARM or RISC-V architecture
   * RP2040, RP2350: Tested on Raspberry Pi Pico W/2W with [Arduino-Pico](https://github.com/earlephilhower/arduino-pico) core.
 
 <!-- END COMPATIBILITY TABLE -->
+
+## Local file guide
+
+This driver buffers graphics in memory and transfers them to an SSD1306 OLED over I2C or SPI.
+
+- [.gitignore](./.gitignore) — Lists files Git should ignore.
+- [.piopm](./.piopm) — Records PlatformIO package information.
+- [Adafruit_SSD1306.cpp](./Adafruit_SSD1306.cpp) — Implements controlling the OLED and sending pixels to it.
+- [Adafruit_SSD1306.h](./Adafruit_SSD1306.h) — Declares functions for controlling the OLED and sending pixels to it.
+- [CMakeLists.txt](./CMakeLists.txt) — Defines library build instructions for CMake.
+- [component.mk](./component.mk) — Registers the library with the older ESP-IDF build system.
+- [library.properties](./library.properties) — Lists Arduino library name, version and dependencies.
+- [license.txt](./license.txt) — States the terms for using and distributing this library.
+- [splash.h](./splash.h) — Stores the OLED startup artwork.
+- [.github/](./.github/README.md) — Upstream contribution templates.
+- [examples/](./examples/README.md) — Standalone Arduino sketches for this library.
+- [scripts/](./scripts/README.md) — These host tools generate the SSD1306 startup bitmap, not the safe’s application screens.

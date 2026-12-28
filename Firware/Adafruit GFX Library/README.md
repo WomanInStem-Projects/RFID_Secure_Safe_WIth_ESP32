@@ -45,3 +45,29 @@ The PRIME DIRECTIVE is to maintain backward compatibility with existing Arduino 
 - Please no more pentagram-drawing PRs. Any oddly-specific drawing functions can go in your own code and aren't helpful in a library context.
 
 If you *must* have one of these features, consider creating a fork with the features required for your project...it's easy to keep synced with the upstream code.
+
+
+## Local file guide
+
+GFX provides text, shape and bitmap drawing primitives for display drivers such as SSD1306.
+
+- [.clang-format](./.clang-format) — Defines C++ formatting rules.
+- [.gitignore](./.gitignore) — Lists files Git should ignore.
+- [.piopm](./.piopm) — Records PlatformIO package information.
+- [Adafruit_GFX.cpp](./Adafruit_GFX.cpp) — Implements drawing text, shapes and images.
+- [Adafruit_GFX.h](./Adafruit_GFX.h) — Declares functions for drawing text, shapes and images.
+- [Adafruit_GrayOLED.cpp](./Adafruit_GrayOLED.cpp) — Implements buffered monochrome and grayscale displays.
+- [Adafruit_GrayOLED.h](./Adafruit_GrayOLED.h) — Declares functions for buffered monochrome and grayscale displays.
+- [Adafruit_SPITFT.cpp](./Adafruit_SPITFT.cpp) — Implements color display communication.
+- [Adafruit_SPITFT.h](./Adafruit_SPITFT.h) — Declares functions for color display communication.
+- [Adafruit_SPITFT_Macros.h](./Adafruit_SPITFT_Macros.h) — Defines shortcuts for fast display operations.
+- [CMakeLists.txt](./CMakeLists.txt) — Defines library build instructions for CMake.
+- [component.mk](./component.mk) — Registers the library with the older ESP-IDF build system.
+- [gfxfont.h](./gfxfont.h) — Defines the data structure for custom fonts.
+- [glcdfont.c](./glcdfont.c) — Stores the default bitmap characters.
+- [library.properties](./library.properties) — Lists Arduino library name, version and dependencies.
+- [license.txt](./license.txt) — States the terms for using and distributing this library.
+- [.github/](./.github/README.md) — Upstream contribution templates.
+- [examples/](./examples/README.md) — Standalone Arduino sketches for this library.
+- [fontconvert/](./fontconvert/README.md) — These host tools turn font files into C headers for GFX.
+- [Fonts/](./Fonts/README.md) — Include the header for the typeface and size you need, then pass its font object to `setFont()`.
